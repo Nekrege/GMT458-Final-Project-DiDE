@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <link rel="stylesheet" href="/index.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Loading…</title>
+  <link id="site-favicon" rel="icon" href="/favicon.ico" />
+
+  <!-- Preload icon assets -->
+  <link rel="preload" as="image" href="/camera.svg" />
+  <link rel="preload" as="image" href="/video.svg" />
+  <link rel="preload" as="image" href="/mic.svg" />
+  <link rel="preload" as="image" href="/download.svg" />
+  <link rel="preload" as="image" href="/back.svg" />
+
+  <!-- Leaflet & MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
+
+  <style>
+    :root.theme-light{
+      --bg:#fafafa; --surface:#ffffff; --text:#111827; --muted:#6b7280;
+      --border:#e5e7eb; --border-soft:#eee; --shadow-sm:0 1px 2px rgba(0,0,0,.06);
+      --shadow-md:0 6px 16px rgba(0,0,0,.08);
+    }
+    :root.theme-dark{
+      --bg:#0b1020; --surface:#0f172a; --text:#e5e7eb; --muted:#9ca3af;
+      --border:#1f2937; --border-soft:#1f2937;
+      --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow-md:0 6px 16px rgba(0,0,0,.35);
+      /* Koyu tema buton kimliği: koyu iç, neon camgöbeği çerçeve + ikon/yazı (index.css'te kullanılır) */
+      --dk-neon:#22d3ee; --dk-neon-text:#67e8f9; --dk-neon-hover:#a5f3fc;
+      --dk-btn-bg:#0b1324; --dk-btn-bg-hover:#10233a;
+      --dk-glow:0 0 0 1px rgba(34,211,238,.12), 0 0 12px rgba(34,211,238,.28);
+      --dk-glow-hover:0 0 0 1px rgba(34,211,238,.25), 0 0 18px rgba(34,211,238,.5);
+    }
+    body{background:var(--bg); color:var(--text);}
+    :root.theme-dark table{ background: var(--surface); }
+    /* Header'daki yazılı butonlar (Giriş, Çıkış, Görünüm, Yönetim): koyu temada beyaz kutu YERİNE
+       koyu iç + neon çerçeve + neon yazı */
+    :root.theme-dark .auth .btn{
+      background:var(--dk-btn-bg)!important; color:var(--dk-neon-text)!important;
+      border:1.5px solid var(--dk-neon)!important; box-shadow:var(--dk-glow);
+    }
+
+    .icon-btn{
+      appearance:none; background:#fff; border:1px solid var(--border);
+      width:36px; height:36px; padding:0; border-radius:8px;
+      display:inline-flex; align-items:center; justify-content:center;
+      line-height:0; cursor:pointer; box-shadow:var(--shadow-sm);
+    }
+    .icon-btn svg{ width:22px; height:22px; display:block; }
+    .icon-btn img{ width:22px; height:22px; display:block; }
+
+    :root.theme-dark .icon-btn img,
+    :root.theme-dark .icon-btn svg,
+    :root.theme-dark .card-back-btn img,
+    :root.theme-dark .header-back-btn img,
+    :root.theme-dark #btn-use-location img,
+    :root.theme-dark #btn-add-photo img,
+    :root.theme-dark #btn-add-photo svg,
+    :root.theme-dark #btn-add-video img,
+    :root.theme-dark #btn-add-video svg,
+    :root.theme-dark #btn-stt img,
+    :root.theme-dark .back-btn img,
+    :root.theme-dark button img,
+    :root.theme-dark button svg{
+      filter: none !important;
+      opacity: 1 !important;
+    }
+
+    .info{
+      background:var(--surface);
+      color:var(--text);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:10px 12px;
+      box-shadow:var(--shadow-sm);
+    }
+
+    .leaflet-popup-content .btn{ 
+      background:#fff; color:#111; border:1px solid var(--border); 
+      padding:.35rem .7rem; border-radius:10px; 
+    }
+    .leaflet-popup-content .btn.ghost{ background:#fff; color:#111; border-color:var(--border); }
+    .leaflet-popup-content .btn.danger{ background:#fff; color:#b91c1c; border-color:#fecaca; }
+
+    .muted{ color:var(--muted); }
+    #map{ min-height: 420px; }
+
+    .thumb-grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap:8px;
+      margin-top:6px;
+    }
+    .thumb-tile{
+      border:1px solid var(--border);
+      background:var(--surface);
+      border-radius:10px;
+      padding:4px;
+      box-shadow:var(--shadow-sm);
+      display:flex; align-items:center; justify-content:center;
+      max-height:180px;
+      overflow:hidden;
+    }
+    .thumb-tile img, .thumb-tile video{
+      width:100%; height:100%; object-fit:cover; border-radius:6px;
+      display:block;
+    }
+
+    .popup-photos, .popup-videos{
+      margin:.4rem 0;
+    }
+    .popup-photos .grid, .popup-videos .grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+      gap:6px;
+    }
+    .popup-photo-link, .popup-video-link{ 
+      display:block; 
+      border:1px solid var(--border);
+      border-radius:8px;
+      overflow:hidden;
+      transition: all 0.2s ease;
+    }
+    .popup-photo-link:hover, .popup-video-link:hover{
+      box-shadow:var(--shadow-md);
+      transform:translateY(-1px);
+    }
+    .popup-photo-link img{
+      width:100%; height:100px; object-fit:cover; border-radius:8px;
+      display:block;
+    }
+    .popup-video-link video{
+      width:100%; height:120px; object-fit:cover; border-radius:8px;
+      display:block;
+    }
+
+    .modal{ position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; z-index:9999; }
+    .modal.show{ display:flex; }
+    .modal .box{ background:var(--surface); border:1px solid var(--border); border-radius:12px; width:min(560px, 92vw); padding:12px; box-shadow:var(--shadow-md); }
+    .modal .head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .modal video, .modal canvas{ width:100%; border-radius:10px; background:#000; }
+    .row.gap6{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+
+    .admin-card h3{ margin-top:0; }
+    .admin-grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:14px;
+    }
+    @media (min-width: 980px){
+      .admin-grid{
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    table{ width:100%; border-collapse:collapse; }
+    th, td{ border:1px solid var(--border); padding:8px; vertical-align:top; position:relative; }
+    th{ background:var(--surface); text-align:left; }
+    body.role-supervisor.supervisor-mode-form #admin-card{ display: none !important; }
+
+    .events-map-wrap{ margin-top:10px; position:relative; }
+    #events-map{ width:100%; height:420px; }
+    .map-export-btn{
+      position:absolute; right:10px; top:10px;
+      width:40px; height:40px; border-radius:8px; border:1px solid var(--border);
+      background:#fff; display:inline-flex; align-items:center; justify-content:center;
+      box-shadow:var(--shadow-sm); cursor:pointer;
+    }
+    .map-export-btn img{ width:22px; height:22px; display:block; }
+    .table-export-btn{
+      display:inline-flex!important;
+      align-items:center;
+      justify-content:center;
+      min-width:34px!important;
+      min-height:34px!important;
+      padding:6px!important;
+      background:#fff!important;
+      border:1px solid var(--border)!important;
+      border-radius:8px!important;
+      cursor:pointer;
+      transition:all 0.2s ease;
+      vertical-align:middle;
+      margin-left:8px;
+      box-shadow:var(--shadow-sm);
+    }
+    .table-export-btn:hover{
+      box-shadow:var(--shadow-md);
+      transform:translateY(-1px);
+      border-color:var(--primary);
+    }
+    .table-export-btn img{
+      width:18px;
+      height:18px;
+      display:block;
+    }
+    .filter-dropdown{
+      position:absolute; top:100%; left:0; background:var(--surface);
+      border:1px solid var(--border); border-radius:8px; padding:8px;
+      box-shadow:var(--shadow-md); z-index:99999; min-width:200px;
+      max-height:300px; overflow-y:auto; display:none;
+    }
+    .filter-dropdown.show{ display:block; }
+
+    .card-title-line{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      margin-bottom:12px;
+    }
+    .back-btn{
+      width:30px;
+      height:30px;
+      border:none;
+      background:transparent;
+      padding:0;
+      cursor:pointer;
+      outline:none;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .back-btn img{
+      width:24px;
+      height:24px;
+      display:block;
+    }
+    .back-btn:focus{
+      outline:none;
+      box-shadow:none;
+    }
+
+    .map-legend{
+      position:absolute;
+      right:10px;
+      bottom:10px;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:8px 10px;
+      box-shadow:var(--shadow-md);
+      max-width:210px;
+      z-index:400;
+    }
+    .map-legend h5{
+      font-size:0.9rem;
+      margin:0 0 6px;
+    }
+    .map-legend .legend-row{
+      display:flex;
+      align-items:center;
+      gap:6px;
+      margin-bottom:4px;
+      font-size:0.75rem;
+      flex-wrap:wrap;
+    }
+    .map-legend .legend-icon{
+      width:20px;
+      height:20px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+    }
+    @media (max-width: 992px){
+      .map-legend{
+        max-width:160px;
+        font-size:0.7rem;
+        right:6px;
+        bottom:6px;
+      }
+      .map-legend h5{ font-size:0.78rem; }
+    }
+    @media (max-width: 576px){
+      .map-legend{
+        max-width:140px;
+        padding:6px 8px;
+      }
+    }
+    
+    #btn-add-type {
+      padding: 0.35rem 0.7rem !important;
+      font-size: 0.9rem !important;
+      height: auto !important;
+      min-height: 32px !important;
+    }
+    
+    /* Language Selector */
+    .language-selector {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: 8px;
+    }
+    .language-selector button {
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    .language-selector button:hover {
+      background: var(--bg);
+    }
+    .language-selector button.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Sayfa YENİLENİRKEN oturum (/api/me) doğrulanana kadar içerik gizlenir;
+       böylece login formu / olay formu / yanlış panel bir anlığına görünmez.
+       app.js reflectAuth() sonunda bu sınıfı kaldırır. */
+    html.auth-pending main,
+    html.auth-pending #btn-open-login,
+    html.auth-pending #btn-logout{ visibility:hidden !important; }
+  </style>
+  <script>
+    (function(){
+      try {
+        var tok = localStorage.getItem('auth_token');
+        var isRefresh = sessionStorage.getItem('session_active');
+        if (tok && isRefresh) {
+          document.documentElement.classList.add('auth-pending');
+          // Güvenlik: bir hata olursa içerik sonsuza kadar gizli kalmasın.
+          setTimeout(function(){ document.documentElement.classList.remove('auth-pending'); }, 8000);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <img id="site-logo" alt="logo" class="hidden" />
+        <h1 id="site-title"></h1>
+        <!-- Liderlik tablosu (kupa) — yalnızca giriş yapılmadan header'da görünür -->
+        <button id="btn-leaderboard" class="trophy-btn" type="button"
+                data-i18n-title="leaderboard" data-i18n-aria-label="leaderboard"
+                title="Leaderboard" aria-label="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" shape-rendering="geometricPrecision"><path class="ic-fill" d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="currentColor"/><path class="ic-stroke" d="M7 5.5H4.6a.6.6 0 0 0-.6.6V8a3.4 3.4 0 0 0 3.4 3.4H7.6M17 5.5h2.4a.6.6 0 0 1 .6.6V8a3.4 3.4 0 0 1-3.4 3.4h-.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="ic-stroke" d="M12 14v3.4M9 20.4h6M9.6 20.4c0-1.7.9-3 2.4-3s2.4 1.3 2.4 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <!-- Bülten (haber / etkinlik) — yalnızca giriş yapılmadan, kupanın sağında görünür -->
+        <button id="btn-newsletter" class="newsletter-btn" type="button"
+                data-i18n-title="newsletterButton" data-i18n-aria-label="newsletterButton"
+                title="Newsletter" aria-label="Newsletter"><img src="/newsletter.png" alt="" draggable="false"
+                onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%223%22 y=%224%22 width=%2218%22 height=%2216%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232563eb%22 stroke-width=%221.8%22/%3E%3Cpath d=%22M7 8h10M7 12h10M7 16h6%22 stroke=%22%232563eb%22 stroke-width=%221.8%22 stroke-linecap=%22round%22/%3E%3C/svg%3E';" /></button>
+      </div>
+      <div class="auth">
+        <div class="language-selector">
+          <button id="lang-default">--</button>
+          <button id="lang-en" class="active">EN</button>
+        </div>
+        <button id="btn-live-location" class="icon-btn hidden" type="button" data-i18n-title="liveLocation" title="Live location">
+          <img src="/live-location.svg" alt="" onerror="this.onerror=null;this.src='/useposition.svg';" />
+        </button>
+        <button id="btn-use-location-header" class="icon-btn hidden" type="button" data-i18n-title="useMyLocation"
+          onclick="if(window.geoFindMeWithPolygonFlow){geoFindMeWithPolygonFlow();}">
+          <img src="/add-position.svg" alt="" onerror="this.onerror=null;this.src='/useposition.svg';" />
+        </button>
+        <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="Theme"></button>
+        <span id="whoami" class="hidden"></span>
+        <span id="user-mode-badge" class="user-mode-badge hidden"></span>
+        <button id="btn-open-login" class="btn" data-i18n="login">Login</button>
+        <button id="btn-logout" class="btn hidden" data-i18n="logout">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div id="map-wrap" class="map-wrap" style="position:relative;">
+        <div id="map" aria-label="Map"></div>
+      </div>
+    </section>
+
+    <aside class="stack">
+      <!-- LOGIN -->
+      <section id="login-card" class="card hidden">
+        <div class="card-title-line">
+          <button class="back-btn" type="button" data-i18n-title="back" onclick="if(typeof restoreMapViewFromOverlay==='function')restoreMapViewFromOverlay();">
+            <img src="/back.svg" data-i18n-alt="back" />
+          </button>
+          <h3 style="margin:0;" data-i18n="login">Login</h3>
+        </div>
+        <div id="login-error" class="error hidden"></div>
+        <label for="login-user" data-i18n="usernameOrEmail">Username or Email</label>
+        <input id="login-user" type="text" data-i18n-placeholder="usernameOrEmailPlaceholder"
+               autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <label for="login-pass" data-i18n="password">Password</label>
+        <div class="input-wrap">
+          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="new-password" />
+          <button type="button" class="eye-btn" data-eye="login-pass" title="Show/Hide">👁</button>
+        </div>
+        <div id="totp-block" class="hidden">
+          <label for="login-totp" data-i18n="verificationCode">Verification Code (2FA)</label>
+          <input id="login-totp" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="123456" autocomplete="one-time-code" />
+          <div class="muted" data-i18n="verificationCodeRequired">Required for Admin/Supervisor.</div>
+        </div>
+        <button id="btn-login" class="btn primary" style="margin-top:10px;" data-i18n="login">Login</button>
+        <div class="muted" style="margin-top:8px;">
+          <a href="#" id="goto-forgot" data-i18n="forgotPassword">Forgot Password?</a> •
+          <span data-i18n="dontHaveAccount">Don't have an account?</span> <a href="#" id="toggle-register" data-i18n="signUp">Sign Up</a>
+        </div>
+      </section>
+
+      <!-- REGISTER -->
+      <section id="register-card" class="card hidden">
+        <div class="card-title-line">
+          <button class="back-btn" type="button" data-i18n-title="back" onclick="document.getElementById('register-card').classList.add('hidden');document.getElementById('login-card').classList.remove('hidden');">
+            <img src="/back.svg" data-i18n-alt="back" />
+          </button>
+          <h3 style="margin:0;" data-i18n="signUp">Sign Up</h3>
+        </div>
+        <div id="register-error" class="error hidden"></div>
+        <div id="allowed-domain" class="muted hidden"></div>
+        <label for="reg-username" data-i18n="username">Username</label>
+        <input id="reg-username" type="text" data-i18n-placeholder="usernamePlaceholder" autocomplete="off" />
+        <label for="reg-email" data-i18n="email">Email</label>
+        <input id="reg-email" type="email" placeholder="example@domain.com" autocomplete="off" />
+        <label for="reg-pass" data-i18n="password">Password</label>
+        <div class="input-wrap">
+          <input id="reg-pass" type="password" data-i18n-placeholder="weakPasswordPlaceholder" autocomplete="new-password" />
+          <button type="button" class="eye-btn" data-eye="reg-pass" title="Show/Hide">👁</button>
+        </div>
+        <!-- İsim isteğe bağlıdır (boş bırakılabilir); soyisim alanı kaldırıldı -->
+        <label for="reg-name" data-i18n="firstName">First Name</label>
+        <input id="reg-name" type="text" autocomplete="off" data-i18n-placeholder="firstNamePlaceholder" />
+        <button id="btn-register" class="btn primary" style="margin-top:10px;" data-i18n="signUp">Sign Up</button>
+        <div class="muted" style="margin-top:8px;"><a href="#" id="toggle-login"><span data-i18n="alreadyHaveAccount">Already have an account?</span> <span data-i18n="login">Login</span></a></div>
+      </section>
+
+      <!-- FORGOT PASSWORD -->
+      <section id="forgot-card" class="card hidden">
+        <div class="card-title-line">
+          <button class="back-btn" type="button" data-i18n-title="back" onclick="document.getElementById('forgot-card').classList.add('hidden');document.getElementById('login-card').classList.remove('hidden');">
+            <img src="/back.svg" data-i18n-alt="back" />
+          </button>
+          <h3 style="margin:0;" data-i18n="resetPassword">Reset Password</h3>
+        </div>
+        <div class="muted" style="margin:-2px 0 6px;" data-i18n="resetPasswordSteps">Reset your password in 3 steps: Email → Code → New Password</div>
+        <div id="forgot-error" class="error hidden"></div>
+        <div id="fg-email-row">
+          <label for="fg-email" data-i18n="email">Email</label>
+          <input id="fg-email" type="email" data-i18n-placeholder="registeredEmailPlaceholder" autocomplete="email" />
+          <div class="inline" style="gap:8px; margin:8px 0;">
+            <button id="btn-forgot-start" class="btn" data-i18n="sendCode">Send Code</button>
+          </div>
+        </div>
+        <div id="fg-code-row" class="hidden">
+          <label for="fg-code" data-i18n="verificationCode">Verification Code</label>
+          <input id="fg-code" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="123456" autocomplete="one-time-code" />
+          <div class="inline" style="gap:8px; margin-top:8px;">
+            <button id="btn-forgot-verify" class="btn" data-i18n="verifyCode">Verify Code</button>
+          </div>
+        </div>
+        <div id="fg-pass1-row" class="hidden">
+          <label for="fg-pass1" data-i18n="newPassword">New Password</label>
+          <input id="fg-pass1" type="password" data-i18n-placeholder="newPasswordPlaceholder" autocomplete="new-password" />
+        </div>
+        <div id="fg-pass2-row" class="hidden">
+          <label for="fg-pass2" data-i18n="confirmNewPassword">Confirm New Password</label>
+          <input id="fg-pass2" type="password" data-i18n-placeholder="confirmNewPasswordPlaceholder" autocomplete="new-password" />
+          <div class="inline" style="gap:8px; margin-top:8px;">
+            <button id="btn-forgot-reset" class="btn primary" data-i18n="resetPassword">Reset Password</button>
+          </div>
+        </div>
+        <div class="inline" style="gap:8px; margin-top:10px;">
+          <a href="#" id="back-to-login" class="btn ghost" data-i18n="backToLogin">Back to Login</a>
+        </div>
+      </section>
+
+      <!-- COMPANY PANEL -->
+      <section id="company-card" class="card company-card hidden">
+        <div class="company-panel-head">
+          <img id="company-panel-logo" class="company-panel-logo" alt="" />
+          <div class="company-panel-idn">
+            <div id="company-panel-name" class="company-panel-name">—</div>
+            <div id="company-panel-user" class="company-panel-user">—</div>
+          </div>
+          <button type="button" id="company-scan-btn" class="company-scan-btn" data-i18n-title="scanQr" aria-label="Scan QR">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          </button>
+        </div>
+
+        <div id="company-view-settings" class="company-view active">
+          <div class="company-panel-section">
+            <div class="company-panel-section-title" data-i18n="discountSettings">Discount settings</div>
+            <div id="company-disc-display" class="company-disc-display">
+              <div class="cdd-item"><span data-i18n="rewardThreshold">Threshold (points)</span><b id="cdd-threshold">—</b></div>
+              <div id="cdd-discount-item" class="cdd-item"><span data-i18n="discountPct">Discount (%)</span><b id="cdd-discount">—</b></div>
+              <div id="cdd-treat-item" class="cdd-item cdd-item-treat" style="display:none"><span data-i18n="treat">Treat</span><b id="cdd-treat">—</b></div>
+              <button type="button" id="company-disc-update" class="btn company-disc-update" data-i18n="updateBtn">Update</button>
+            </div>
+            <div id="company-disc-edit" class="company-disc-edit">
+              <div class="company-disc-row">
+                <label class="company-field-sm">
+                  <span data-i18n="rewardThreshold">Threshold (points)</span>
+                  <input id="company-threshold" type="number" min="0" class="company-input-sm" />
+                </label>
+              </div>
+              <!-- Eşik puanına karşılık İKİSİNDEN BİRİ: indirim yüzdesi YA DA ikram (yalnızca metin).
+                   Tıklanan kutu aktif olur (tema renginde belirgin çerçeve), diğeri soluklaşır. -->
+              <div id="company-reward-choice" class="reward-choice" role="radiogroup">
+                <div id="reward-opt-discount" class="reward-opt is-active" data-reward="discount" role="radio" aria-checked="true" tabindex="0">
+                  <span class="reward-opt-title" data-i18n="discountPct">Discount (%)</span>
+                  <input id="company-discount" type="number" min="0" max="100" class="company-input-sm" />
+                </div>
+                <div class="reward-or" aria-hidden="true"><span data-i18n="orWord">or</span></div>
+                <div id="reward-opt-treat" class="reward-opt" data-reward="treat" role="radio" aria-checked="false" tabindex="0">
+                  <span class="reward-opt-title" data-i18n="treat">Treat</span>
+                  <input id="company-treat" type="text" maxlength="60" autocomplete="off" class="company-input-sm reward-treat-input" data-i18n-placeholder="treatPlaceholder" />
+                </div>
+              </div>
+              <button type="button" id="company-disc-save" class="btn company-disc-save" data-i18n="saveConfig">Save</button>
+            </div>
+          </div>
+
+          <!-- Siparişler: ayrı sekme yerine indirim ayarlarının hemen ALTINDA.
+               Tablo, sayfalama ve autofit mantığı aynı (id'ler korundu). -->
+          <div id="company-view-orders" class="company-orders-block">
+            <div class="company-panel-section-title" data-i18n="orders">Orders</div>
+            <div class="company-table-wrap">
+              <table id="company-orders-table" class="company-orders-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="ordPerson">User</th>
+                    <th data-i18n="ordTotal">Total</th>
+                    <th data-i18n="ordDiscount">Disc. %</th>
+                    <th data-i18n="ordTreat">Treat</th>
+                    <th data-i18n="ordFinal">Paid</th>
+                  </tr>
+                </thead>
+                <tbody id="company-orders-tbody"></tbody>
+              </table>
+            </div>
+            <div id="company-orders-pagination" class="company-orders-pagination"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EVENT FORM -->
+      <section id="olay-card" class="card hidden">
+        <div class="card-title-line">
+          <button class="back-btn" type="button" data-i18n-title="back" onclick="if(typeof restoreMapViewFromOverlay==='function')restoreMapViewFromOverlay();">
+            <img src="/back.svg" data-i18n-alt="back" />
+          </button>
+          <h3 style="margin:0;" data-i18n="eventReportForm">Event Report Form</h3>
+        </div>
+        <div id="error-message" class="error hidden"></div>
+
+        <label for="event_type" data-i18n="eventType">Event Type</label>
+        <select id="event_type"><option value="" data-i18n="pleaseSelect">-- Select --</option></select>
+
+        <label for="aciklama" style="margin-top:6px;" data-i18n="description">Description</label>
+        <textarea id="aciklama" rows="4" data-i18n-placeholder="enterDescriptionPlaceholder" style="resize:none;"></textarea>
+
+        <div class="row coord-row">
+          <div><label for="lat" data-i18n="latitude">Latitude</label><input id="lat" type="text" data-i18n-placeholder="selectFromMapPlaceholder" /></div>
+          <div><label for="lng" data-i18n="longitude">Longitude</label><input id="lng" type="text" data-i18n-placeholder="selectFromMapPlaceholder" /></div>
+        </div>
+
+        <div class="inline" style="gap:8px; margin:8px 0;" id="media-bar">
+          <button id="btn-add-photo" class="icon-btn" data-i18n-title="takePhoto" data-i18n-aria-label="takePhoto">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4h6l1.2 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3.8L9 4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0-2.2a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6z"/></svg>
+          </button>
+          <button id="btn-add-video" class="icon-btn" data-i18n-title="recordVideo" data-i18n-aria-label="recordVideo">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7h11a2 2 0 0 1 2 2v1.4l4-2.3a1 1 0 0 1 1.5.86v7.08a1 1 0 0 1-1.5.86l-4-2.3V15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></svg>
+          </button>
+          <button type="button" id="btn-use-location" class="icon-btn" data-i18n-title="useMyLocation" data-i18n-aria-label="useMyLocation">
+          </button>
+          <input id="file-photo" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="file-video" type="file" accept="video/*" capture="environment" class="hidden" />
+        </div>
+
+        <div class="thumbs">
+          <div id="photo-list" class="thumb-grid"></div>
+          <div id="video-list" class="thumb-grid" style="margin-top:4px;"></div>
+        </div>
+
+        <div class="inline" style="gap:8px; margin-top:6px;">
+          <button type="button" id="btn-stop-live" class="btn ghost hidden" data-i18n="stopTracking">Stop Tracking</button>
+        </div>
+        <div class="inline" style="gap:10px; margin-top:8px;">
+          <button type="button" id="submit-btn" class="btn primary" data-i18n="submit">Submit</button>
+          <button type="button" id="cancel-edit-btn" class="btn ghost hidden" data-i18n="cancel">Cancel</button>
+          <span id="edit-hint" class="muted hidden"><span data-i18n="editing">Editing</span>: <span id="edit-id"></span></span>
+        </div>
+      </section>
+
+      <!-- VG1: POLYGON CONFIRM CARD -->
+      <section id="polygon-confirm-card" class="card polygon-flow-card hidden">
+        <div class="polygon-flow-content">
+          <h3 style="margin:0 0 8px 0;" data-i18n="confirmRegion">Are you in the correct grid?</h3>
+          <div id="polygon-confirm-info" style="font-size:1.1rem;font-weight:600;margin:8px 0 16px;"></div>
+          <div class="inline" style="gap:12px;">
+            <button type="button" id="btn-polygon-confirm-yes" class="btn primary" style="min-width:80px;" data-i18n="yes">Yes</button>
+            <button type="button" id="btn-polygon-confirm-no" class="btn ghost" style="min-width:80px;" data-i18n="no">No</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VG2: EXISTING RECORDS REVIEW (fullscreen swipeable) -->
+      <section id="polygon-records-card" class="polygon-records-fullscreen hidden">
+        <div id="polygon-records-header">
+          <span id="polygon-records-count"></span>
+        </div>
+        <!-- Instagram-style floating counter (top-right, fades in/out) -->
+        <div id="polygon-records-float-counter" class="pr-float-counter"></div>
+        <!-- Tampon (buffer) akışı: olay türü süzgeci (yalnızca tampon akışında görünür) -->
+        <div id="buffer-type-row" class="buffer-type-row" style="display:none;">
+          <label id="buffer-type-label" for="buffer-type-filter"></label>
+          <select id="buffer-type-filter" class="buffer-type-filter" aria-label="Event type"></select>
+        </div>
+        <div id="polygon-records-swiper">
+          <!-- pages injected by JS -->
+        </div>
+        <!-- Instagram-style dots (always visible) -->
+        <div id="polygon-records-dots" class="pr-records-dots"></div>
+        <div id="polygon-records-actions">
+          <div id="polygon-records-add-label" class="pr-add-label" data-i18n="wantToAddRecord">Would you like to add a record?</div>
+          <div class="pr-action-buttons">
+            <button type="button" id="btn-polygon-records-continue" class="polygon-action-btn polygon-action-tick" title="Devam">&#10003;</button>
+            <button type="button" id="btn-polygon-records-return" class="polygon-action-btn polygon-action-cross" title="Geri">&#10007;</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADMIN PANEL -->
+      <section id="admin-card" class="card admin-card hidden">
+        <h3 data-i18n="administrationPanel">Administration Panel</h3>
+
+        <div class="tab-nav">
+          <button class="tab-btn active" data-tab="types-tab" data-i18n="eventTypes">Event Types</button>
+          <button class="tab-btn" data-tab="users-tab" data-i18n="users">Users</button>
+          <button class="tab-btn" data-tab="events-tab" data-i18n="events">Events</button>
+          <button class="tab-btn" data-tab="companies-tab" data-i18n="companies">Companies</button>
+          <button class="tab-btn" data-tab="newsletter-tab" data-i18n="newsletterTab">Newsletter</button>
+          <button class="tab-btn" data-tab="veri-tipi-tab" data-i18n="existingData">Existing Data</button>
+          <button class="tab-btn" data-tab="regions-tab" id="btn-regions-tab" data-i18n="findMyRegion" style="display:none;">Find My Region</button>
+        </div>
+
+        <div id="types-tab" class="tab-content active">
+          <div class="panel">
+            <div style="margin:6px 0;">
+              <div style="margin-bottom:8px;">
+                <input id="new-type-name" type="text" data-i18n-placeholder="newEventTypeNamePlaceholder" style="width:100%;" />
+              </div>
+              <div style="margin-bottom:8px;">
+                <label style="display:block; margin-bottom:6px; font-weight:500;">Public / Private</label>
+                <label style="display:inline-flex; align-items:center; gap:4px; margin-right:16px;">
+                  <input type="radio" name="new-type-good" id="new-type-good-yes" value="true" checked style="margin:0;" />
+                  <span>Public</span>
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:4px;">
+                  <input type="radio" name="new-type-good" id="new-type-good-no" value="false" style="margin:0;" />
+                  <span>Private</span>
+                </label>
+              </div>
+              <div>
+                <button id="btn-add-type" class="btn" style="padding:0.35rem 0.7rem; font-size:0.9rem;" data-i18n="add">Add</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="overflow:auto;">
+              <table id="types-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <span data-i18n="typeName">Name</span>
+                      <span class="filter-icon" data-column="name" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="name"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="typeNameTranslation">Name translation (EN)</span>
+                      <span class="filter-icon" data-column="translation" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="translation"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="good">Beneficial?</span>
+                      <span class="filter-icon" data-column="good" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="good"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="addedBy">Created By</span>
+                      <span class="filter-icon" data-column="creator" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="creator"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="timeDependentColumn">Time-dependent</span>
+                      <span class="filter-icon" data-column="timedependent" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="timedependent"></div>
+                    </th>
+                    <th data-i18n="actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="type-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <div class="pagination-info" id="types-pagination-info"></div>
+              <div class="pagination-controls" id="types-pagination-controls"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Companies Tab -->
+        <!-- BÜLTEN (haber / etkinlik) -->
+        <div id="newsletter-tab" class="tab-content">
+          <div class="panel">
+            <div class="nl-admin-head">
+              <div class="nl-admin-titles">
+                <div class="nl-admin-title" data-i18n="newsletterStudioTitle">Newsletter Studio</div>
+                <div class="nl-admin-sub" data-i18n="newsletterStudioSub">Tap + to share news and activities.</div>
+              </div>
+              <button type="button" id="newsletter-add-btn" class="btn company-add-btn nl-add-btn"
+                      data-i18n-title="newsletterAdd" data-i18n-aria-label="newsletterAdd" title="Add newsletter" aria-label="Add newsletter">
+                <span class="company-add-plus">+</span>
+              </button>
+            </div>
+            <div class="table-wrap company-table-wrap nl-table-wrap">
+              <table id="newsletter-table" class="company-table">
+                <thead>
+                  <tr><th data-i18n="nlColumnItem">Newsletter</th><th class="company-actions-th"></th></tr>
+                </thead>
+                <tbody id="newsletter-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <div class="pagination-info" id="newsletter-pagination-info"></div>
+              <div class="pagination-controls" id="newsletter-pagination-controls"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="companies-tab" class="tab-content">
+          <div class="panel">
+            <div class="company-form">
+              <div class="company-form-row">
+                <input id="company-name" type="text" class="company-input" data-i18n-placeholder="companyNamePlaceholder" />
+              </div>
+              <!-- Instagram bağlantısı (zorunlu değil) -->
+              <div class="company-form-row">
+                <input id="company-instagram" type="text" class="company-input" data-i18n-placeholder="instagramLinkPlaceholder" />
+              </div>
+              <div class="company-form-row company-logo-row">
+                <button type="button" id="company-logo-btn" class="btn company-logo-btn" data-i18n="uploadLogo">Upload logo</button>
+                <input id="company-logo-file" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/jpeg,image/webp,image/gif" hidden />
+                <img id="company-logo-preview" class="company-logo-preview" alt="" hidden />
+                <span id="company-logo-status" class="company-logo-status"></span>
+              </div>
+              <div class="company-note" data-i18n="wgs84Note">Enter coordinates in WGS84 datum (decimal degrees).</div>
+              <div class="company-form-row company-coords-row">
+                <input id="company-lat" type="text" class="company-input" data-i18n-placeholder="latPlaceholder" />
+                <input id="company-lng" type="text" class="company-input" data-i18n-placeholder="lngPlaceholder" />
+                <button type="button" id="company-map-btn" class="icon-btn company-map-btn" data-i18n-title="pickOnMap" aria-label="Pick on map">🗺️</button>
+              </div>
+              <div class="company-form-row">
+                <button type="button" id="company-add-btn" class="btn company-add-btn" aria-label="Add">
+                  <span class="company-add-plus">+</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap company-table-wrap">
+              <table id="companies-table" class="company-table">
+                <thead>
+                  <tr><th data-i18n="company">Company</th><th class="company-actions-th"></th></tr>
+                </thead>
+                <tbody id="companies-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <div class="pagination-info" id="companies-pagination-info"></div>
+              <div class="pagination-controls" id="companies-pagination-controls"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="users-tab" class="tab-content">
+          <div class="panel">
+            <div class="table-wrap" style="overflow:auto;">
+              <table id="users-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <span data-i18n="username">Username</span>
+                      <span class="filter-icon" data-column="username" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="username"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="role">Role</span>
+                      <span class="filter-icon" data-column="role" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="role"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="email">Email</span>
+                      <span class="filter-icon" data-column="email" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="email"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="registrationDate">Registration Date</span>
+                      <span class="filter-icon" data-column="regdate" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="regdate"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="verified">Verified</span>
+                      <span class="filter-icon" data-column="verified" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="verified"></div>
+                    </th>
+                    <th data-i18n="solver">Solver</th>
+                    <th data-i18n="posts">Posts</th>
+                    <th data-i18n="agrees">Likes</th>
+                    <th data-i18n="postsPoint">Points</th>
+                    <th data-i18n="actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="user-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <div class="pagination-info" id="users-pagination-info"></div>
+              <div class="pagination-controls" id="users-pagination-controls"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Events Tab -->
+        <div id="events-tab" class="tab-content">
+          <div class="panel">
+            <div id="events-table-wrap" class="table-wrap" style="overflow:auto;">
+              <table id="events-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <span data-i18n="type">Type</span>
+                      <span class="filter-icon" data-column="type" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="type"></div>
+                    </th>
+                    <th data-i18n="description">Description</th>
+                    <th>
+                      <span data-i18n="addedBy">Created By</span>
+                      <span class="filter-icon" data-column="creator" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="creator"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="updatedBy">Updated By</span>
+                      <span class="filter-icon" data-column="updatedby" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="updatedby"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="photo">Photo</span>
+                      <span class="filter-icon" data-column="photo" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="photo"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="video">Video</span>
+                      <span class="filter-icon" data-column="video" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="video"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="addedDate">Date Added</span>
+                      <span class="filter-icon" data-column="date" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="date"></div>
+                    </th>
+                    <th>
+                      <span data-i18n="timeDependentColumn">Time-dependent</span>
+                      <span class="filter-icon" data-column="timedependent" data-i18n-title="search">▼</span>
+                      <div class="filter-dropdown" data-column="timedependent"></div>
+                    </th>
+                    <th data-i18n="numAgrees">Likes</th>
+                    <th data-i18n="actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="event-tbody"></tbody>
+              </table>
+            </div>
+
+            <div id="events-map-wrap" class="events-map-wrap" aria-label="Filtered events map">
+              <div id="events-map"></div>
+            </div>
+
+            <div class="pagination">
+              <div class="pagination-info" id="events-pagination-info"></div>
+              <div class="pagination-controls" id="events-pagination-controls"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Veri Tipi Tab -->
+        <div id="veri-tipi-tab" class="tab-content">
+          <section id="panel-veri-tipi">
+            <div class="row" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <h3 style="margin:0;" data-i18n="existingData">Existing Data</h3>
+              <button id="btn-veri-tipi-add" class="btn" title="Ekle">+</button>
+            </div>
+
+            <div id="veri-tipi-table-wrap" style="margin-top:10px;"></div>
+          </section>
+        </div>
+
+        <!-- Regions Tab (Bölgemi Bul) -->
+        <div id="regions-tab" class="tab-content">
+          <div class="panel">
+            <div class="table-wrap" style="overflow:auto;">
+              <table id="regions-table">
+                <thead>
+                  <tr id="regions-thead-row">
+                    <!-- columns injected by JS based on PK1/PK2 -->
+                  </tr>
+                </thead>
+                <tbody id="region-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <div class="pagination-info" id="regions-pagination-info"></div>
+              <div class="pagination-controls" id="regions-pagination-controls"></div>
+            </div>
+            <div id="regions-map-wrap" class="events-map-wrap" style="margin-top:12px;">
+              <div id="regions-map"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Wizard Modal (Veri Tipi) -->
+  <div id="modal-veri-tipi" class="modal" aria-hidden="true">
+    <div class="box">
+      <div class="head">
+        <h3 id="veri-tipi-step-title" style="margin:0;">Veri Tipi Ekle</h3>
+        <button id="btn-veri-tipi-cancel-x" class="btn ghost" type="button">×</button>
+      </div>
+
+      <div id="veri-tipi-step-body"></div>
+
+      <div style="display:flex; justify-content:space-between; gap:10px; margin-top:12px;">
+        <button id="btn-veri-tipi-back" class="btn ghost" data-i18n="back">Back</button>
+        <div style="display:flex; gap:10px;">
+          <button id="btn-veri-tipi-cancel" class="btn ghost" data-i18n="cancel">Cancel</button>
+          <button id="btn-veri-tipi-next" class="btn" data-i18n="next">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PHOTO CAMERA MODAL -->
+  <div id="photo-modal" class="modal" aria-hidden="true">
+    <div class="box">
+      <div class="head">
+        <h4 data-i18n="takePhoto">Take Photo</h4>
+        <button id="pm-close" class="btn ghost" type="button" data-i18n="close">Close</button>
+      </div>
+      <video id="pm-video" playsinline autoplay muted></video>
+      <canvas id="pm-canvas" class="hidden"></canvas>
+      <div class="row gap6" style="margin-top:8px;">
+        <button id="pm-capture" class="btn primary" type="button" data-i18n="capture">Capture</button>
+        <button id="pm-retake" class="btn ghost hidden" type="button" data-i18n="retake">Retake</button>
+        <button id="pm-use" class="btn hidden" type="button" data-i18n="use">Use</button>
+        <button id="pm-gallery" class="btn" type="button" data-i18n="gallery">Gallery</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIDEO CAMERA MODAL -->
+  <div id="video-modal" class="modal" aria-hidden="true">
+    <div class="box">
+      <div class="head">
+        <h4 data-i18n="recordVideo">Record Video</h4>
+        <button id="vm-close" class="btn ghost" type="button" data-i18n="close">Close</button>
+      </div>
+      <video id="vm-preview" playsinline autoplay></video>
+      <div class="row gap6" style="margin-top:8px;">
+        <button id="vm-start" class="btn primary" type="button" data-i18n="startRecording">Start Recording</button>
+        <button id="vm-stop" class="btn danger hidden" type="button" data-i18n="stopRecording">Stop Recording</button>
+        <button id="vm-gallery" class="btn" type="button" data-i18n="gallery">Gallery</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- UPDATE EVENT TYPE MODAL -->
+  <div id="update-type-modal" class="modal" aria-hidden="true">
+    <div class="box">
+      <div class="head">
+        <h4 data-i18n="update">Update Event Type</h4>
+        <button id="update-type-cancel-btn" class="btn ghost" type="button" data-i18n="cancel">Cancel</button>
+      </div>
+      <div style="margin:12px 0;">
+        <label for="update-type-input" data-i18n="typeName">Event Type Name</label>
+        <input id="update-type-input" type="text" data-i18n-placeholder="typeNamePlaceholder" autocomplete="off" />
+      </div>
+      <div style="margin:12px 0;">
+        <label for="update-type-translation" data-i18n="typeNameTranslation">Name translation (EN)</label>
+        <input id="update-type-translation" type="text" maxlength="200" data-i18n-placeholder="etTranslationPlaceholder" autocomplete="off" />
+      </div>
+      <div style="margin:12px 0;">
+        <label style="display:block; margin-bottom:6px; font-weight:500;">Public / Private</label>
+        <label style="display:inline-flex; align-items:center; gap:4px; margin-right:16px;">
+          <input type="radio" name="update-type-good" id="update-type-good-yes" value="true" style="margin:0;" />
+          <span>Public</span>
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:4px;">
+          <input type="radio" name="update-type-good" id="update-type-good-no" value="false" style="margin:0;" />
+          <span>Private</span>
+        </label>
+      </div>
+      <div class="row gap6" style="margin-top:8px;">
+        <button id="update-type-save-btn" class="btn primary" type="button" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VT UPDATE MODAL (Existing Data tab) -->
+  <div id="vt-update-modal" class="modal" aria-hidden="true">
+    <div class="box">
+      <div class="head">
+        <h4 data-i18n="update">Update</h4>
+        <button id="vt-update-cancel-btn" class="btn ghost" type="button" data-i18n="cancel">Cancel</button>
+      </div>
+      <div style="margin:12px 0;">
+        <label style="display:block; margin-bottom:6px; font-weight:500;">Public / Private</label>
+        <label style="display:inline-flex; align-items:center; gap:4px; margin-right:16px;">
+          <input type="radio" name="vt-update-public" id="vt-update-public-yes" value="true" style="margin:0;" />
+          <span>Public</span>
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:4px;">
+          <input type="radio" name="vt-update-public" id="vt-update-public-no" value="false" style="margin:0;" />
+          <span>Private</span>
+        </label>
+      </div>
+      <div class="row gap6" style="margin-top:8px;">
+        <button id="vt-update-save-btn" class="btn primary" type="button" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ EVENT TYPE: STEP 0 (English translation, required) ============
+       "Ekle"ye basınca ilk bu ekran açılır; çeviri yazılmadan İleri (→) aktif olmaz.
+       İleri → çeviri sunucuda doğrulanır → zamana bağlılık ekranı (mevcut akış). -->
+  <div id="tr-step-modal" class="modal" aria-hidden="true">
+    <div class="box" style="width:min(460px, 92vw);">
+      <div class="head">
+        <h4 style="margin:0;" data-i18n="addEventType">Add Event Type</h4>
+        <button id="tr-step-x" class="btn ghost td-x-btn" type="button" title="Close" aria-label="Close">×</button>
+      </div>
+      <p id="tr-step-question" style="margin:14px 4px 12px; font-weight:500;">Please write the English translation of this event type.</p>
+      <div style="margin:0 4px 6px;">
+        <label for="tr-step-input" class="tr-step-label" data-i18n="typeNameTranslation">Name translation (EN)</label>
+        <input id="tr-step-input" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="etTranslationPlaceholder" style="width:100%;" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button id="tr-step-next" type="button" class="btn primary td-next-btn" disabled title="Next" aria-label="Next">→</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TIME-DEPENDENT: STEP 1 (is it time-dependent?) ============ -->
+  <div id="td-choice-modal" class="modal" aria-hidden="true">
+    <div class="box" style="width:min(460px, 92vw);">
+      <div class="head">
+        <h4 style="margin:0;" data-i18n="addEventType">Add Event Type</h4>
+        <button id="td-choice-x" class="btn ghost td-x-btn" type="button" title="Close" aria-label="Close">×</button>
+      </div>
+      <p id="td-choice-question" style="margin:14px 4px 18px; font-weight:500;" data-i18n="timeDependentQuestion">Is this event type time-dependent?</p>
+      <div style="display:flex; gap:16px; justify-content:center; margin-bottom:8px;">
+        <button id="td-choice-yes" type="button" class="td-choice-tile">
+          <span class="td-choice-mark td-yes">✓</span>
+          <span class="td-choice-label" data-i18n="timeDependentYes">Time-dependent</span>
+        </button>
+        <button id="td-choice-no" type="button" class="td-choice-tile">
+          <span class="td-choice-mark td-no">✕</span>
+          <span class="td-choice-label" data-i18n="notTimeDependent">Not time-dependent</span>
+        </button>
+      </div>
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button id="td-choice-next" type="button" class="btn primary td-next-btn" style="display:none;" title="Next" aria-label="Next">→</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TIME-DEPENDENT: STEP 2 (validity period) ============ -->
+  <div id="td-duration-modal" class="modal" aria-hidden="true">
+    <div class="box" style="width:min(460px, 92vw);">
+      <div class="head">
+        <button id="td-duration-back" class="back-btn" type="button" title="Back" aria-label="Back" style="border:none; background:transparent; cursor:pointer; font-size:20px;">←</button>
+        <h4 style="margin:0; flex:1; text-align:center;" data-i18n="validityPeriodTitle">How long will this event type remain?</h4>
+        <button id="td-duration-x" class="btn ghost td-x-btn" type="button" title="Close" aria-label="Close">×</button>
+      </div>
+      <p id="td-duration-question" style="margin:12px 4px 6px; font-weight:500;">How Many Days?</p>
+      <div id="td-duration-inputs" style="display:flex; flex-direction:column; gap:10px; margin:8px 0 4px;"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+        <button id="td-duration-finish" type="button" class="btn primary" data-i18n="finish">Finish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TIME-DEPENDENT: cancel confirmation ============ -->
+  <div id="td-cancel-modal" class="modal" aria-hidden="true">
+    <div class="box" style="width:min(420px, 92vw);">
+      <div class="head">
+        <h4 style="margin:0;" data-i18n="cancel">Cancel</h4>
+      </div>
+      <p style="margin:14px 4px 18px;" data-i18n="confirmCancelEventType">Are you sure you want to cancel adding this event type?</p>
+      <div class="row gap6" style="justify-content:flex-end;">
+        <button id="td-cancel-no" class="btn ghost" type="button" data-i18n="no">No</button>
+        <button id="td-cancel-yes" class="btn danger" type="button" data-i18n="yes">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PROFİL OVERLAY (tam ekran, mobil uyumlu) ============ -->
+  <!-- ROTALAMA: alt navigasyon çubuğu (canlı rota sırasında görünür) -->
+  <div id="nav-bar" class="nav-bar hidden" aria-hidden="true">
+    <div id="nav-mode-icon" class="nav-mode-icon" aria-hidden="true"></div>
+    <div class="nav-metrics">
+      <div class="nav-metric">
+        <span id="nav-distance" class="nav-metric-value">—</span>
+        <span class="nav-metric-label" data-i18n="navRemaining">Remaining</span>
+      </div>
+      <div class="nav-metric">
+        <span id="nav-eta" class="nav-metric-value">—</span>
+        <span class="nav-metric-label" data-i18n="navEta">ETA</span>
+      </div>
+      <div class="nav-metric">
+        <span id="nav-speed" class="nav-metric-value">0</span>
+        <span class="nav-metric-label" data-i18n="navSpeed">km/h</span>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <button id="nav-recenter" class="nav-btn nav-btn-ghost" type="button" data-i18n="navRecenter">Recenter</button>
+      <button id="nav-exit" class="nav-btn nav-btn-exit" type="button" data-i18n="navExit">Exit</button>
+    </div>
+  </div>
+
+  <!-- ROTALAMA: hedefe yaklaşma uyarısı (tam ekran, titreşimli) -->
+  <div id="nav-arrive-overlay" class="nav-arrive-overlay hidden" aria-hidden="true">
+    <div class="nav-arrive-card">
+      <div class="nav-arrive-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M12 22s7-7.1 7-12a7 7 0 1 0-14 0c0 4.9 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.6" fill="currentColor"/></svg>
+      </div>
+      <h3 class="nav-arrive-title" data-i18n="arrivedTitle">You are near the location</h3>
+      <p id="nav-arrive-text" class="nav-arrive-text"></p>
+      <button id="nav-arrive-ok" class="btn nav-arrive-ok" type="button" data-i18n="navOk">OK</button>
+    </div>
+  </div>
+
+  <!-- Bülten görüntüleyici (tam ekran, Instagram tarzı sağa-sola kaydırmalı kartlar) -->
+  <div id="newsletter-overlay" class="newsletter-overlay hidden" aria-hidden="true">
+    <div class="nl-viewer-head">
+      <div class="nl-viewer-title">
+        <img src="/newsletter.png" alt="" class="nl-viewer-logo" onerror="this.style.display='none'" />
+        <span data-i18n="newsletterViewerTitle">Newsletter</span>
+        <span id="newsletter-count" class="nl-viewer-count"></span>
+      </div>
+      <button id="newsletter-close" class="leaderboard-close nl-close" type="button"
+              aria-label="Close" data-i18n-title="close" title="Close">&#10005;</button>
+    </div>
+    <div id="newsletter-float-counter" class="pr-float-counter nl-float-counter"></div>
+    <div id="newsletter-swiper" class="nl-swiper"></div>
+    <div id="newsletter-dots" class="pr-records-dots nl-dots"></div>
+  </div>
+
+  <!-- Liderlik tablosu (tam ekran, kaydırmasız) -->
+  <div id="leaderboard-overlay" class="leaderboard-overlay hidden" aria-hidden="true">
+    <div class="leaderboard-inner">
+      <button id="leaderboard-close" class="leaderboard-close" type="button"
+              aria-label="Close" data-i18n-title="close" title="Close">&#10005;</button>
+      <div class="leaderboard-content">
+        <h3 class="leaderboard-title" data-i18n="leaderboardTitle">Leaderboard</h3>
+        <div id="leaderboard-list" class="leaderboard-list"></div>
+        <div id="leaderboard-me" class="leaderboard-me hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Puan sistemi bilgi ekranı (tam ekran, kaydırmasız) -->
+  <div id="points-info-overlay" class="points-info-overlay hidden" aria-hidden="true">
+    <div class="points-info-inner">
+      <button id="points-info-close" class="points-info-close" type="button" aria-label="Close" data-i18n-title="close" title="Close">&#10005;</button>
+      <div class="points-info-content">
+        <h3 id="points-info-title" class="points-info-title" data-i18n="pointsInfoTitle">Point system</h3>
+        <div id="points-info-list" class="points-info-list"></div>
+        <div id="points-info-foot" class="points-info-foot"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="profile-overlay" class="profile-overlay hidden" aria-hidden="true">
+    <div class="profile-overlay-inner">
+      <button id="profile-close" class="profile-close" type="button" aria-label="Close" data-i18n-title="close" title="Close">&#10005;</button>
+      <div id="profile-lang" class="profile-lang">
+        <button id="pf-lang-default" type="button">--</button>
+        <button id="pf-lang-en" type="button">EN</button>
+      </div>
+
+      <!-- Kaydırmalı sayfalar (profil + gönderiler/silinenler) -->
+      <div id="profile-pager" class="profile-pager">
+        <!-- Sayfa 1: Profil -->
+        <section class="profile-slide" id="profile-slide-profile">
+          <div class="profile-card">
+            <div class="profile-head">
+              <img id="profile-avatar" class="profile-avatar" src="/user_adding_role.jpeg" alt="profile" />
+              <div class="profile-head-info">
+                <div id="profile-username" class="profile-username">—</div>
+                <div id="profile-fullname" class="profile-fullname"></div>
+                <div id="profile-role" class="profile-role">—</div>
+              </div>
+            </div>
+            <!-- Liderlik tablosu (kupa) — ad/soyadın altında, puanın üstünde -->
+            <button id="profile-trophy-btn" class="trophy-btn profile-trophy-btn" type="button"
+                    data-i18n-title="leaderboard" data-i18n-aria-label="leaderboard"
+                    title="Leaderboard" aria-label="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" shape-rendering="geometricPrecision"><path class="ic-fill" d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="currentColor"/><path class="ic-stroke" d="M7 5.5H4.6a.6.6 0 0 0-.6.6V8a3.4 3.4 0 0 0 3.4 3.4H7.6M17 5.5h2.4a.6.6 0 0 1 .6.6V8a3.4 3.4 0 0 1-3.4 3.4h-.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="ic-stroke" d="M12 14v3.4M9 20.4h6M9.6 20.4c0-1.7.9-3 2.4-3s2.4 1.3 2.4 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="profile-score">
+              <span class="profile-score-label" data-i18n="points">Points</span>
+              <span id="profile-score-value" class="profile-score-value">0</span>
+            </div>
+            <!-- Puanın ALTINDA: çerçevesiz "i" (bilgi) butonu → puan sistemi ekranı -->
+            <button id="profile-info-btn" class="profile-info-btn" type="button"
+                    data-i18n-title="pointsInfo" data-i18n-aria-label="pointsInfo"
+                    title="Point system" aria-label="Point system">
+              <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" shape-rendering="geometricPrecision">
+                <circle class="ic-stroke" cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2.6"/>
+                <circle class="ic-fill" cx="24" cy="14.4" r="2.6" fill="currentColor"/>
+                <path class="ic-stroke" d="M24 21.4v13.2" fill="none" stroke="currentColor" stroke-width="4"
+                      stroke-linecap="round"/>
+              </svg>
+            </button>
+            <div id="profile-qr" class="profile-qr">
+              <button id="profile-qr-btn" class="btn profile-qr-btn" type="button" data-i18n="generateQr">Generate QR</button>
+              <div id="profile-qr-box" class="profile-qr-box hidden">
+                <div id="profile-qr-img" class="profile-qr-img"></div>
+                <div class="profile-qr-hint" data-i18n="qrHint">Show this to the company. Valid 5 minutes, single use.</div>
+                <div class="profile-qr-copy">
+                  <input id="profile-qr-text" class="profile-qr-text" readonly />
+                  <button id="profile-qr-copy-btn" type="button" class="btn" data-i18n="copy">Copy</button>
+                </div>
+              </div>
+            </div>
+            <button id="profile-map-open-big" class="profile-map-open-big" type="button" data-i18n-title="openMap" title="Open map">
+              <svg class="profile-map-open-big-img" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon class="ic-stroke" points="1 6 8 3 16 6 23 3 23 18 16 21 8 18 1 21 1 6"></polygon><line class="ic-stroke" x1="8" y1="3" x2="8" y2="18"></line><line class="ic-stroke" x1="16" y1="6" x2="16" y2="21"></line><circle class="ic-fill" cx="15.5" cy="11" r="2.6" fill="currentColor" stroke="none"></circle></svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- Sayfa 2: Gönderiler / Silinenler tablosu -->
+        <section class="profile-slide" id="profile-slide-posts">
+          <div class="profile-posts-head">
+            <h3 id="profile-posts-title" class="profile-posts-title">Posts</h3>
+            <button id="profile-map-open-list" class="profile-map-open-list icon-btn" type="button" data-i18n-title="openMap" title="Open map">
+              <svg class="profile-map-open-list-img" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon class="ic-stroke" points="1 6 8 3 16 6 23 3 23 18 16 21 8 18 1 21 1 6"></polygon><line class="ic-stroke" x1="8" y1="3" x2="8" y2="18"></line><line class="ic-stroke" x1="16" y1="6" x2="16" y2="21"></line><circle class="ic-fill" cx="15.5" cy="11" r="2.6" fill="currentColor" stroke="none"></circle></svg>
+            </button>
+            <!-- Kendi verimi indir (GeoJSON + photos/ + videos/ → ZIP) — yalnızca opener -->
+            <button id="profile-download-btn" class="profile-map-open-list profile-download-btn icon-btn" type="button"
+                    data-i18n-title="downloadMyData" data-i18n-aria-label="downloadMyData"
+                    title="Download my data" aria-label="Download my data">
+              <svg class="profile-download-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+                   shape-rendering="geometricPrecision">
+                <path class="ic-stroke" d="M12 3.5v10.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path class="ic-stroke" d="M7.4 9.6L12 14.2l4.6-4.6" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+                <path class="ic-stroke" d="M4.5 16.2v2.1a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.1"
+                      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="profile-table-wrap">
+            <table id="profile-posts-table" class="profile-posts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="type">Type</th>
+                  <th data-i18n="addedDate">Created</th>
+                  <th data-i18n="deactivatedAt">Deactivated</th>
+                  <th data-i18n="numAgrees">Likes</th>
+                </tr>
+              </thead>
+              <tbody id="profile-posts-tbody"></tbody>
+            </table>
+          </div>
+          <div id="profile-pagination" class="profile-pagination"></div>
+        </section>
+      </div>
+
+      <!-- Sayfa göstergeleri -->
+      <div class="profile-dots">
+        <button class="profile-dot is-active" data-page="0" type="button" aria-label="1"></button>
+        <button class="profile-dot" data-page="1" type="button" aria-label="2"></button>
+      </div>
+
+      <!-- Harita görünümü (tablo/harita geçişli) -->
+      <div id="profile-map-view" class="profile-map-view hidden">
+        <button id="profile-map-back" class="profile-map-back" type="button" data-i18n-title="back" title="Back" aria-label="Back">
+          <img src="/back.svg" alt="" width="22" height="22" onerror="this.onerror=null;this.src='/dontuseposition.svg';" />
+        </button>
+        <div id="profile-map" class="profile-map"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    if (!('serviceWorker' in navigator)) return;
+    const swCode = `
+      let authToken = null; self.addEventListener('message', (e) => {
+        if (e && e.data && e.data.type === 'SET_TOKEN') {
+          authToken = e.data.token || null;
+        }
+      });
+      function shouldIntercept(url) {
+        try {
+          const u = new URL(url);
+          if (u.origin !== self.location.origin) return false;
+          if (/^\\/uploads\\//.test(u.pathname)) return true;
+          if (/^\\/api\\/olay\\/\\d+\\/(photo|video)(\\/.*)?$/.test(u.pathname)) return true;
+          return false;
+        } catch { return false; }
+      }
+      self.addEventListener('fetch', (event) => {
+        const req = event.request;
+        if (!shouldIntercept(req.url) || !authToken) return;
+        event.respondWith((async () => {
+          const headers = new Headers(req.headers);
+          headers.set('Authorization', 'Bearer ' + authToken);
+          const proxied = new Request(req, { headers });
+          try { return await fetch(proxied); } catch { return fetch(req); }
+        })());
+      });
+    `;
+    const blob = new Blob([swCode], { type: 'text/javascript' });
+    const swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl).then(async (reg) => {
+      const sendToken = () => {
+        try {
+          const token = localStorage.getItem('auth_token') || localStorage.getItem('token') || '';
+          (reg.active || reg.waiting)?.postMessage({ type: 'SET_TOKEN', token });
+        } catch {}
+      };
+      if (reg.active) sendToken();
+      navigator.serviceWorker.ready.then(() => sendToken());
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === 'auth_token' || ev.key === 'token') sendToken();
+      });
+      const _setItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function(k, v){
+        _setItem(k, v);
+        if (k === 'auth_token' || k === 'token') { try { sendToken(); } catch {} }
+      };
+    }).catch(() => {});
+  })();
+  </script>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/proj4@2.9.2/dist/proj4.js"></script>
+  <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
+  <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@master/qrcode.min.js"></script>
+
+  <script>
+    (function(){
+      if (!window.L) return;
+      const WORLD_BOUNDS = L.latLngBounds(L.latLng(-85, -180), L.latLng(85, 180));
+
+      // Sınır çözülene kadar TÜM tile'lar bloklanır (ilk açılışta tüm dünya yüklenmesin).
+      // app.js sınırı çözünce __boundaryClipPending=false yapar. Güvenlik: 12sn sonra aç.
+      if (typeof window.__boundaryClipPending === 'undefined') window.__boundaryClipPending = true;
+      setTimeout(function(){ window.__boundaryClipPending = false;
+        try { if (window.__redrawMainTiles) window.__redrawMainTiles(); } catch(e){} }, 12000);
+
+      // Sınır kilidi (ZOOM_LEVEL_BOUNDARY=yes) aktifse dünya sınırlarını DAYATMA;
+      // app.js'in boundary bbox'ını kullanmasına izin ver.
+      const bLockBounds = () => {
+        const b = window.__bLock;
+        return (b && b.active && b.bounds) ? b.bounds : null;
+      };
+      const _map = L.map;
+      L.map = function(id, options){
+        const opts = options || {};
+        // Muaf haritalar (supervisor olaylar/companies) sınırdan bağımsız: dünya sınırları, serbest pan/zoom
+        if (opts.boundaryExempt){
+          const o = Object.assign({ maxZoom: 18, minZoom: 2, worldCopyJump: false, maxBounds: WORLD_BOUNDS, maxBoundsViscosity: 0.0 }, opts);
+          return _map.call(this, id, o);
+        }
+        const lock = bLockBounds();
+        // KATI kilit: sınır bbox'ı (buffer yok). maxBounds viewport'u sınırla sınırlar;
+        // yakınlaştırınca köşelere kadar gidilir ama dışarı çıkılamaz.
+        const mb = lock || WORLD_BOUNDS;
+        const o = Object.assign({},
+          { maxZoom: 18, minZoom: 2, worldCopyJump: false, maxBounds: mb, maxBoundsViscosity: 1.0 },
+          opts
+        );
+        const m = _map.call(this, id, o);
+        try { m.setMaxBounds(mb); } catch {}
+        return m;
+      };
+      const _tile = L.tileLayer;
+      L.tileLayer = function(url, options){
+        const o = Object.assign({}, { noWrap: true }, (options||{}));
+        if (o.boundaryExempt){
+          if (!o.bounds) o.bounds = WORLD_BOUNDS;
+          return _tile.call(this, url, o);
+        }
+        const lock = bLockBounds();
+        if (!o.bounds) o.bounds = (lock || WORLD_BOUNDS);
+        return _tile.call(this, url, o);
+      };
+
+      // ===== KESİN GARANTİ: sınır dışı tile için OSM'e istek GİTMEZ =====
+      // Leaflet'in tile isteğini fiilen başlatan yer createTile'dır (img.src atanır).
+      // (1) Sınır henüz çözülmediyse (__boundaryClipPending) HİÇBİR tile istenmez.
+      // (2) Sınır çözüldüyse ve tile sınır poligonu DIŞINDA ise istenmez.
+      // (3) boundaryExempt katmanları (supervisor olaylar/companies haritaları) muaftır.
+      const _origCreateTile = L.TileLayer.prototype.createTile;
+      L.TileLayer.prototype.createTile = function(coords, done){
+        if (this.options && this.options.boundaryExempt) return _origCreateTile.call(this, coords, done);
+        try {
+          const bc = window.__boundaryClip;
+          const pending = window.__boundaryClipPending === true;
+          let block = false;
+          if (bc && bc.active && typeof bc.tileAllowed === 'function' && this._tileCoordsToBounds){
+            const tb = this._tileCoordsToBounds(coords);
+            if (!bc.tileAllowed(tb)) block = true;
+          } else if (pending){
+            block = true; // sınır çözülene kadar tümünü blokla
+          }
+          if (block){
+            const img = document.createElement('img'); // src YOK → istek yok
+            img.setAttribute('role','presentation'); img.alt = '';
+            if (done) setTimeout(function(){ done(null, img); }, 0);
+            return img;
+          }
+        } catch (e) {}
+        return _origCreateTile.call(this, coords, done);
+      };
+    })();
+  </script>
+
+  <script src="/i18n/main.js"></script>
+  <script src="/app.js"></script>
+  
+  <script>
+    window.addEventListener('languagechange', function(e) {
+      document.querySelectorAll('.language-selector button').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      if (e.detail.language === 'en') {
+        var enBtn = document.getElementById('lang-en');
+        if (enBtn) enBtn.classList.add('active');
+      } else {
+        var defBtn = document.getElementById('lang-default');
+        if (defBtn) defBtn.classList.add('active');
+      }
+      
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+      
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        el.placeholder = t(key);
+      });
+      
+      document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const key = el.getAttribute('data-i18n-title');
+        el.title = t(key);
+      });
+      
+      document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+        const key = el.getAttribute('data-i18n-aria-label');
+        el.setAttribute('aria-label', t(key));
+      });
+      
+      document.querySelectorAll('[data-i18n-alt]').forEach(el => {
+        const key = el.getAttribute('data-i18n-alt');
+        el.alt = t(key);
+      });
+    });
+  </script>
+
+  <!-- Company: QR scan -->
+  <div id="company-scan-overlay" class="company-scan-overlay hidden" aria-hidden="true">
+    <div class="company-scan-card">
+      <div class="company-scan-head">
+        <span data-i18n="scanTitle">Scan QR code</span>
+        <button type="button" id="company-scan-close" class="company-scan-close" aria-label="Close" data-i18n-title="close">&#10005;</button>
+      </div>
+      <div id="company-qr-reader" class="company-qr-reader"></div>
+      <div id="company-scan-err" class="company-scan-err"></div>
+      <div class="company-scan-manual">
+        <input id="company-scan-token" type="text" class="company-input" data-i18n-placeholder="manualTokenPlaceholder" />
+        <button type="button" id="company-scan-verify" class="btn" data-i18n="verifyBtn">Verify</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Company: order result (tik / çarpı) -->
+  <div id="company-order-overlay" class="company-order-overlay hidden" aria-hidden="true">
+    <div class="company-order-card">
+      <button type="button" id="company-order-close" class="company-order-close" aria-label="Close" data-i18n-title="close">&#10005;</button>
+      <div id="company-order-verdict" class="company-order-verdict"></div>
+      <div id="company-order-user" class="company-order-user"></div>
+      <div id="company-order-body" class="company-order-body"></div>
+    </div>
+  </div>
+
+  <!-- Company: pick location on map -->
+  <div id="company-map-overlay" class="company-map-overlay hidden" aria-hidden="true">
+    <div class="company-map-card">
+      <div class="company-map-head">
+        <span data-i18n="selectLocationTitle">Select location</span>
+        <button type="button" id="company-map-close" class="company-map-close" aria-label="Close" data-i18n-title="close">&#10005;</button>
+      </div>
+      <div id="company-picker-map" class="company-picker-map"></div>
+    </div>
+  </div>
+
+  <!-- Company detail overlay -->
+  <div id="company-detail-overlay" class="company-detail-overlay hidden" aria-hidden="true">
+    <div class="company-detail-card">
+      <button type="button" id="company-detail-close" class="company-detail-close" aria-label="Close" data-i18n-title="close">&#10005;</button>
+      <div class="company-detail-head">
+        <img id="company-detail-logo" class="company-detail-logo" alt="" />
+        <h3 id="company-detail-name" class="company-detail-name"></h3>
+      </div>
+      <div class="company-detail-tabs">
+        <button type="button" class="company-detail-tab active" data-cdt="users" data-i18n="users">Users</button>
+        <button type="button" class="company-detail-tab" data-cdt="orders" data-i18n="orders">Orders</button>
+      </div>
+      <div id="company-detail-users" class="company-detail-pane active"></div>
+      <div id="company-detail-orders" class="company-detail-pane"></div>
+    </div>
+  </div>
+
+  <!-- Company update overlay -->
+  <div id="company-update-overlay" class="company-map-overlay hidden" aria-hidden="true">
+    <div class="company-map-card company-update-card">
+      <div class="company-map-head">
+        <span data-i18n="updateCompanyTitle">Update company</span>
+        <button type="button" id="company-update-close" class="company-map-close" aria-label="Close" data-i18n-title="close">&#10005;</button>
+      </div>
+      <div class="company-form">
+        <div class="company-form-row">
+          <input id="company-update-name" type="text" class="company-input" data-i18n-placeholder="companyNamePlaceholder" />
+        </div>
+        <!-- Instagram bağlantısı (zorunlu değil — boş bırakılırsa bağlantı kaldırılır) -->
+        <div class="company-form-row">
+          <input id="company-update-instagram" type="text" class="company-input" data-i18n-placeholder="instagramLinkPlaceholder" />
+        </div>
+        <div class="company-form-row company-logo-row">
+          <img id="company-update-logo-preview" class="company-logo-preview" alt="" />
+          <button type="button" id="company-update-logo-btn" class="btn company-logo-btn" data-i18n="uploadLogo">Upload logo</button>
+          <input id="company-update-logo-file" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/jpeg,image/webp,image/gif" hidden />
+          <span id="company-update-logo-status" class="company-logo-status"></span>
+        </div>
+        <div class="company-note" data-i18n="newLogoOptional">New logo (optional — leave empty to keep the current one)</div>
+        <div class="company-form-row">
+          <button type="button" id="company-update-save" class="btn cd-user-add" data-i18n="saveChanges">Save changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Bülten ekle / güncelle (supervisor) -->
+  <div id="newsletter-form-overlay" class="company-map-overlay hidden" aria-hidden="true">
+    <div class="company-map-card company-update-card nl-form-card">
+      <div class="company-map-head">
+        <span id="newsletter-form-title">New newsletter</span>
+        <button type="button" id="newsletter-form-close" class="company-map-close" aria-label="Close" data-i18n-title="close">&#10005;</button>
+      </div>
+      <div class="company-form nl-form">
+        <label class="nl-label" for="nl-type"><span data-i18n="newsletterTypeLabel">Newsletter type</span> <span class="nl-req">*</span></label>
+        <select id="nl-type" class="company-input nl-select">
+          <option value="" disabled selected data-i18n="newsletterTypeSelect">Select a newsletter type</option>
+          <option value="showcase" data-i18n="newsletterTypeShowcase">Showcase</option>
+          <option value="news" data-i18n="newsletterTypeNews">News</option>
+          <option value="activity" data-i18n="newsletterTypeActivity">Activity</option>
+        </select>
+
+        <div id="nl-fields" class="nl-fields hidden">
+          <label class="nl-label" for="nl-name"><span id="nl-name-label">Name</span> <span id="nl-name-req" class="nl-req">*</span><span id="nl-name-opt" class="nl-opt hidden" data-i18n="nlOptional">(optional)</span></label>
+          <input id="nl-name" type="text" class="company-input" maxlength="200" autocomplete="off" />
+
+          <div class="nl-label"><span id="nl-photo-label">Photo</span> <span class="nl-req">*</span></div>
+          <div class="company-form-row nl-photo-row">
+            <img id="nl-photo-preview" class="nl-photo-preview" alt="" hidden />
+            <button type="button" id="nl-photo-btn" class="btn company-logo-btn" data-i18n="nlChoosePhoto">Choose photo</button>
+            <input id="nl-photo-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" hidden />
+            <span id="nl-photo-status" class="company-logo-status"></span>
+          </div>
+
+          <!-- Yalnızca TANITIM: EN butonu aktifken gösterilecek ikinci fotoğraf (zorunlu).
+               .env DEFAULT_LANG=EN ise gizlenir (iki buton aynı dili gösterir). -->
+          <div id="nl-photo-en-block" class="nl-showcase-only hidden">
+            <div class="nl-label"><span id="nl-photo-en-label">Photo (EN)</span> <span class="nl-req">*</span></div>
+            <div class="company-form-row nl-photo-row">
+              <img id="nl-photo-en-preview" class="nl-photo-preview" alt="" hidden />
+              <button type="button" id="nl-photo-en-btn" class="btn company-logo-btn" data-i18n="nlChoosePhoto">Choose photo</button>
+              <input id="nl-photo-en-file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" hidden />
+              <span id="nl-photo-en-status" class="company-logo-status"></span>
+            </div>
+          </div>
+
+          <label class="nl-label" for="nl-link"><span id="nl-link-label">Link</span> <span class="nl-opt" data-i18n="nlOptional">(optional)</span></label>
+          <input id="nl-link" type="url" class="company-input" inputmode="url" autocomplete="off" placeholder="https://" />
+
+          <div class="nl-activity-only hidden">
+            <label class="nl-label" for="nl-instagram"><span data-i18n="nlActivityInstagram">Instagram link</span> <span class="nl-opt" data-i18n="nlOptional">(optional)</span></label>
+            <input id="nl-instagram" type="url" class="company-input" inputmode="url" autocomplete="off" placeholder="https://instagram.com/..." />
+          </div>
+
+
+          <div class="nl-activity-only nl-dates-row hidden">
+            <div class="nl-date-field">
+              <label class="nl-label" for="nl-start"><span data-i18n="nlStartDate">Start date</span> <span class="nl-req">*</span></label>
+              <input id="nl-start" type="date" class="company-input" />
+            </div>
+            <div class="nl-date-field">
+              <label class="nl-label" for="nl-end"><span data-i18n="nlEndDate">End date</span> <span class="nl-req">*</span></label>
+              <input id="nl-end" type="date" class="company-input" />
+            </div>
+          </div>
+
+          <div class="company-form-row">
+            <button type="button" id="nl-save" class="btn cd-user-add nl-save">Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
