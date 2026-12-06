@@ -21,7 +21,7 @@
 
 </div>
 
-Production Installation & GeoServer WFS Setup: https://youtu.be/KignczcfDlg
+
 ---
 ---
 
