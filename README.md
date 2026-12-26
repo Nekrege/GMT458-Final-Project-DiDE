@@ -183,6 +183,10 @@ The second problem was harder to spot. The [configuration endpoint](https://dide
 
 The [live site](https://dide-beytepe-21967483.onrender.com/) uses Render HTTPS and a Neon PostGIS database in Frankfurt. The free web service may take time to wake up. Uploaded files have no persistent disk on this instance. I tested the hosted analysis with a supervisor account. Routing was outside this test.
 
+## AI Usage and Personal Reflection
+
+[Read my AI usage and personal reflection report (PDF)](docs/AI_Usage_Egemen_Erken_21967483.pdf)
+
 ## References
 
 1. Goodchild, M. F., & Li, L. (2012). [Assuring the quality of volunteered geographic information](https://doi.org/10.1016/j.spasta.2012.03.002). *Spatial Statistics, 1*, 110–120.
