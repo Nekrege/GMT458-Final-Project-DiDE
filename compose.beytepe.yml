@@ -27,6 +27,7 @@ services:
         condition: service_healthy
     environment:
       PORT: "3000"
+      CORS_ORIGIN: "http://localhost:3001,http://127.0.0.1:3001"
       PGHOST: db-demo
       PGPORT: "5432"
       PGDATABASE: dide_demo
